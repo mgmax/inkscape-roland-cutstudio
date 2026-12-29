@@ -508,27 +508,33 @@ def open_in_cutstudio(cutstudio_eps_file: str) -> None:
     """
     Open EPS file in CutStudio
     """
-    if os.name=="nt":
-        # on Windows
-        DETACHED_PROCESS = 8 # start as "daemon"
-        Popen([which("CutStudio\\CutStudio.exe", True), "/import", cutstudio_eps_file], creationflags=DETACHED_PROCESS, close_fds=True)
-    else:
-        # On Linux, try with "wine"
-        CUTSTUDIO_C_DRIVE = str(Path.home()) + "/.wine/drive_c/"
-        CUTSTUDIO_PATH_LINUX_WINE = CUTSTUDIO_C_DRIVE + "Program Files (x86)/CutStudio/CutStudio.exe"
-        CUTSTUDIO_COMMANDLINE = ["wine", CUTSTUDIO_PATH_LINUX_WINE, "/import", r'C:\\cutstudio.eps']
-        try:
+    try:
+        if os.name == "nt":
+            cutstudio = which(r"CutStudio\CutStudio.exe", False)
+            if not cutstudio:
+                raise FileNotFoundError("Cannot find CutStudio.exe")
+            DETACHED_PROCESS = 8 # start as "daemon"
+            Popen([cutstudio, "/import", cutstudio_eps_file], creationflags=DETACHED_PROCESS, close_fds=True)
+        else:
+            # On Linux, try with "wine"
+            CUTSTUDIO_C_DRIVE = str(Path.home()) + "/.wine/drive_c/"
+            CUTSTUDIO_PATH_LINUX_WINE = CUTSTUDIO_C_DRIVE + "Program Files (x86)/CutStudio/CutStudio.exe"
+            CUTSTUDIO_COMMANDLINE = ["wine", CUTSTUDIO_PATH_LINUX_WINE, "/import", r'C:\\cutstudio.eps']
             if not which("wine", False):
-                    raise Exception("Cannot find 'wine'")
+                raise FileNotFoundError("Cannot find 'wine'")
             if not os.path.exists(CUTSTUDIO_PATH_LINUX_WINE):
-                raise Exception("Cannot find CutStudio in " + CUTSTUDIO_PATH_LINUX_WINE)
+                raise FileNotFoundError("Cannot find CutStudio in " + CUTSTUDIO_PATH_LINUX_WINE)
             shutil.copyfile(cutstudio_eps_file, CUTSTUDIO_C_DRIVE + "cutstudio.eps")
             subprocess.check_call(CUTSTUDIO_COMMANDLINE, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-        except Exception as exc:
-            message("Could not open CutStudio.\nInstead, your file was saved to:\n" + cutstudio_eps_file + "\n" + \
-                "Please open that with CutStudio manually. \n\n" + \
-                "Tip: On Linux, you can use 'wine' to install CutStudio 3.10. Then, the file will be directly opened with CutStudio. \n" + \
-                " Diagnostic information: \n" + str(exc))
+    except (OSError, subprocess.CalledProcessError) as exc:
+        tip = ""
+        if os.name != "nt":
+            tip = ("Tip: On Linux, you can use 'wine' to install CutStudio 3.10. "
+                   "Then, the file will be directly opened with CutStudio.\n")
+        message("Could not open CutStudio.\nInstead, your file was saved to:\n"
+                f"{cutstudio_eps_file}\n"
+                "Please use File -> Import in CutStudio to open it manually.\n\n"
+                f"{tip}Diagnostic information:\n{exc}")
 
 def read_file(path: Union[str, Path]) -> str:
     """
